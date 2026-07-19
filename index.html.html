@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IIL Auto Segment Master Shared Matrix</title>
+    <!-- SheetJS for processing native Excel stock uploads and backups -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root { --primary: #0F4C3A; --accent: #8DC63F; --secondary: #176B54; --success: #1E8449; --warning: #D35400; --danger: #C0392B; --light-bg: #F5F7F6; --border: #D2DCD8; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; background-color: var(--light-bg); color: #2F3E3A; font-size: 13px; }
+        header { background-color: var(--primary); color: white; padding: 12px 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 4px solid var(--accent); }
+        header h3 { margin: 0; font-size: 14px; }
+        .nav-tabs { display: flex; background-color: #E2ECE8; padding: 8px 8px 0 8px; border-bottom: 3px solid var(--primary); overflow-x: auto; }
+        .tab-btn { padding: 8px 12px; border: none; background: #CAD8D3; cursor: pointer; font-weight: bold; color: #4A5D58; border-radius: 4px 4px 0 0; margin-right: 4px; font-size: 11px; white-space: nowrap; }
+        .tab-btn.active { background-color: var(--primary); color: white; }
+        .main-container { padding: 12px; max-width: 1600px; margin: auto; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 15px; }
+        .card { background: white; padding: 12px; border-radius: 6px; border-top: 4px solid var(--secondary); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .card-title { font-size: 10px; color: #71847E; font-weight: bold; text-transform: uppercase; }
+        .card-value { font-size: 16px; font-weight: bold; color: var(--primary); margin-top: 2px; }
+        .table-container { background: white; padding: 12px; border-radius: 6px; margin-bottom: 15px; overflow-x: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .table-container h3 { margin: 0 0 10px 0; color: var(--primary); font-size: 13px; border-bottom: 1px dashed var(--border); padding-bottom: 6px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background-color: #ECF2F0; color: var(--primary); padding: 8px 10px; font-weight: bold; border-bottom: 2px solid var(--border); text-align: left; }
+        td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        tr:hover { background-color: #F7FAF9; }
+        input[type="number"], select, input[type="text"] { padding: 5px; border: 1px solid #A4B6B0; border-radius: 4px; font-size: 12px; width: 80px; }
+        .badge { padding: 2px 5px; border-radius: 3px; font-size: 10px; font-weight: bold; }
+        .badge.none { background-color: #E6F4EA; color: var(--success); }
+        .badge.alert { background-color: #FCE8E6; color: var(--danger); }
+        .btn { background-color: var(--secondary); color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold; }
+        .flex-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #ECF2F0; padding: 10px; border-radius: 6px; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h3>International Industries Limited | M365 Segment Matrix</h3>
+    <div id="last-updated" style="font-size: 11px; font-weight: bold; color: #8DC63F;">M365 Local Workspace Synced</div>
+</header>
+
+<div class="nav-tabs" id="nav-tabs">
+    <button class="tab-btn active" id="btn-dashboard" onclick="switchTab('dashboard')">📈 Summary Dashboard</button>
+    <button class="tab-btn" id="btn-stock_dump" onclick="switchTab('stock_dump')">📦 Factory Inventory</button>
+</div>
+
+<div class="main-container">
+    <!-- DASHBOARD VIEW -->
+    <div id="dashboard" class="tab-content active">
+        <!-- Stock Upload Form Block -->
+        <div class="flex-form" style="background: #D2E7E1; border: 1px solid var(--secondary); margin-bottom: 15px;">
+            <span style="font-weight: bold; color: var(--primary);"><i class="fa-solid fa-file-excel"></i> Daily Factory Stock Update:</span>
+            <input type="file" id="stock-excel-file" accept=".xlsx, .xls" style="font-size: 12px;">
+            <button class="btn" style="background-color: var(--primary);" onclick="processStockExcel()">📥 Sync ERP Stock Data</button>
+            <span id="stock-upload-status" style="font-size: 11px; font-weight: bold; color: var(--success);"></span>
+        </div>
+
+        <div class="cards-grid">
+            <div class="card"><div class="card-title">Total Demand</div><div class="card-value" id="d-dem">0.0 MT</div></div>
+            <div class="card" style="border-top-color:var(--accent)"><div class="card-title">Total Dispatched</div><div class="card-value" id="d-del">0.0 MT</div></div>
+            <div class="card" style="border-top-color:var(--warning)"><div class="card-title">Backlog Balance</div><div class="card-value" id="d-bak">0.0 MT</div></div>
+            <div class="card" style="border-top-color:var(--danger)"><div class="card-title">Pipeline Shortage</div><div class="card-value" id="d-shr">0.0 MT</div></div>
+        </div>
+        <div class="table-container">
+            <h3>Automotive Key Accounts Allocation Performance Matrix</h3>
+            <table>
+                <thead><tr><th>Key Account Entity</th><th>Target Demand</th><th>Delivered Volume</th><th>Pending Backlog</th><th>Stock Shortage</th><th>Fulfillment</th></tr></thead>
+                <tbody id="matrix-body"></tbody>
+            </table>
+            <div style="margin-top: 10px; display: flex; justify-content: space-between;">
+                <button class="btn" style="background-color: var(--secondary);" onclick="exportSystemState()">💾 Export Workspace Backup</button>
+                <input type="file" id="import-file" style="display:none;" onchange="importSystemState(this)">
+                <button class="btn" style="background-color: #2980B9;" onclick="document.getElementById('import-file').click()">📂 Import Workspace Backup</button>
+                <button class="btn" style="background-color: var(--danger);" onclick="resetAllApplicationData()">⚠️ Reset Billing Cycle (Clear Fields)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- INVENTORY DESK -->
+    <div id="stock_dump" class="tab-content">
+        <div class="table-container">
+            <h3>Central Factory Stock Sync Desk</h3>
+            <textarea style="width:100%; height:60px; padding:6px; box-sizing:border-box;" id="bulk-stock-input" placeholder="Paste: SKU,Tonnage (e.g. CR 12.70 0.70 6.1000 G-3445,45.2)"></textarea>
+            <button class="btn" onclick="parseStock()" style="margin-top:5px;">Sync Manual Entry</button>
+            <table style="margin-top:10px; max-width:600px;">
+                <thead><tr><th>SKU Product Specification</th><th>Unit Weight</th><th>Available Stock (MT)</th></tr></thead>
+                <tbody id="stock-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="customer-container"></div>
+</div>
+
+<script>
+    const accounts = ["Azam_Corporate", "Azam_Corporation", "Golden_Engg", "Ideal_Engg", "Lal_Din_Engg", "Lal_Din_Rickshaw", "M_Hafeez", "Pak_Spring", "Philco_Baby_Cycle", "SIR", "Steel_Crafts", "Unique"];
+    
+    const catalog = [
+        { code: "CR 12.70 0.70 6.1000 G-3445", kg_m: 0.207, len: 6.1, bdl: 271 },
+        { code: "CR 12.70 0.90 6.1000 G-3445", kg_m: 0.262, len: 6.1, bdl: 271 },
+        { code: "CR 12.70 1.20 6.1000 G-3445", kg_m: 0.340, len: 6.1, bdl: 271 },
+        { code: "CR 15.90 0.70 6.1000 G-3445", kg_m: 0.262, len: 6.1, bdl: 271 },
+        { code: "CR 15.90 0.90 6.1000 G-3445", kg_m: 0.333, len: 6.1, bdl: 271 },
+        { code: "CR 15.90 1.20 6.1000 G-3445", kg_m: 0.435, len: 6.1, bdl: 271 },
+        { code: "CR 15.90 1.60 6.1000 G-3445", kg_m: 0.564, len: 6.1, bdl: 271 },
+        { code: "CR 17.50 1.60 6.1000 G-3445", kg_m: 0.627, len: 6.1, bdl: 271 },
+        { code: "CR 19.05 0.70 6.1000 G-3445", kg_m: 0.317, len: 6.1, bdl: 271 },
+        { code: "CR 19.05 0.90 6.1000 G-3445", kg_m: 0.403, len: 6.1, bdl: 271 },
+        { code: "CR 19.05 1.20 6.1000 G-3445", kg_m: 0.528, len: 6.1, bdl: 271 },
+        { code: "CR 19.05 1.60 5.3500 G-3445", kg_m: 0.689, len: 5.35, bdl: 271 },
+        { code: "CR 19.05 1.60 5.6700 G-3445", kg_m: 0.689, len: 5.67, bdl: 271 },
+        { code: "CR 19.05 1.60 6.1000 G-3445", kg_m: 0.689, len: 6.1, bdl: 271 },
+        { code: "CR 19.05 1.80 6.4000 G-3445", kg_m: 0.766, len: 6.4, bdl: 271 },
+        { code: "CR 19.05 2.00 6.4000 G-3445", kg_m: 0.841, len: 6.4, bdl: 271 },
+        { code: "CR 20.00 X 20.00 1.20 6.1000 G-3445", kg_m: 0.500, len: 6.1, bdl: 271 },
+        { code: "CR 22.20 0.70 6.1000 G-3445", kg_m: 0.371, len: 6.1, bdl: 271 },
+        { code: "CR 22.20 0.90 6.1000 G-3445", kg_m: 0.473, len: 6.1, bdl: 271 },
+        { code: "CR 22.20 1.20 6.1000 G-3445", kg_m: 0.622, len: 6.1, bdl: 271 },
+        { code: "CR 22.20 1.60 5.8300 G-3445", kg_m: 0.813, len: 5.83, bdl: 271 },
+        { code: "CR 22.20 1.60 6.1000 G-3445", kg_m: 0.813, len: 6.1, bdl: 271 },
+        { code: "CR 22.20 2.00 5.5000 G-3445", kg_m: 0.996, len: 5.5, bdl: 271 },
+        { code: "CR 22.20 2.00 6.1000 G-3445", kg_m: 0.996, len: 6.1, bdl: 271 },
+        { code: "CR 25.40 0.70 6.1000 G-3445", kg_m: 0.427, len: 6.1, bdl: 271 },
+        { code: "CR 25.40 0.90 6.1000 G-3445", kg_m: 0.544, len: 6.1, bdl: 271 },
+        { code: "CR 25.40 1.20 6.1000 G-3445", kg_m: 0.717, len: 6.1, bdl: 271 },
+        { code: "CR 25.40 1.60 6.1000 G-3445", kg_m: 0.939, len: 6.1, bdl: 271 },
+        { code: "CR 25.40 2.00 5.4100 G-3445", kg_m: 1.154, len: 5.41, bdl: 271 },
+        { code: "CR 25.40 2.00 6.1000 G-3445", kg_m: 1.154, len: 6.1, bdl: 271 },
+        { code: "CR 27.20 1.60 5.2000 G-3445", kg_m: 1.010, len: 5.2, bdl: 271 },
+        { code: "CR 27.20 2.00 5.8000 G-3445", kg_m: 1.243, len: 5.8, bdl: 271 },
+        { code: "CR 28.60 0.90 6.1000 G-3445", kg_m: 0.615, len: 6.1, bdl: 271 },
+        { code: "CR 28.60 1.20 6.1000 G-3445", kg_m: 0.811, len: 6.1, bdl: 271 },
+        { code: "CR 28.60 1.60 6.1000 G-3445", kg_m: 1.065, len: 6.1, bdl: 271 },
+        { code: "CR 31.80 0.90 6.1000 G-3445", kg_m: 0.686, len: 6.1, bdl: 271 },
+        { code: "CR 31.80 1.20 6.1000 G-3445", kg_m: 0.906, len: 6.1, bdl: 271 },
+        { code: "CR 31.80 1.60 6.1000 G-3445", kg_m: 1.192, len: 6.1, bdl: 271 },
+        { code: "CR 35.00 1.20 6.1000 G-3445", kg_m: 1.001, len: 6.1, bdl: 271 },
+        { code: "CR 35.00 1.60 6.1000 G-3445", kg_m: 1.318, len: 6.1, bdl: 271 },
+        { code: "CR 38.10 0.90 6.1000 G-3445", kg_m: 0.826, len: 6.1, bdl: 271 },
+        { code: "CR 38.10 1.20 6.1000 G-3445", kg_m: 1.092, len: 6.1, bdl: 271 },
+        { code: "CR 48.10 0.70 6.1000 G-3445", kg_m: 0.819, len: 6.1, bdl: 271 },
+        { code: "CR 48.10 0.90 6.1000 G-3445", kg_m: 1.048, len: 6.1, bdl: 271 },
+        { code: "CR 48.10 1.20 6.1000 G-3445", kg_m: 1.389, len: 6.1, bdl: 271 }
+    ];
+
+    const skuMap = {
+        "Azam_Corporate": ["CR 12.70 0.70 6.1000 G-3445", "CR 15.90 0.70 6.1000 G-3445", "CR 15.90 0.90 6.1000 G-3445", "CR 15.90 1.20 6.1000 G-3445", "CR 15.90 1.60 6.1000 G-3445", "CR 19.05 0.70 6.1000 G-3445", "CR 19.05 0.90 6.1000 G-3445", "CR 19.05 1.20 6.1000 G-3445", "CR 19.05 1.60 6.1000 G-3445", "CR 22.20 0.70 6.1000 G-3445", "CR 22.20 0.90 6.1000 G-3445", "CR 22.20 1.20 6.1000 G-3445", "CR 22.20 1.60 6.1000 G-3445", "CR 25.40 0.70 6.1000 G-3445", "CR 25.40 0.90 6.1000 G-3445", "CR 28.60 0.90 6.1000 G-3445", "CR 28.60 1.20 6.1000 G-3445", "CR 31.80 0.90 6.1000 G-3445", "CR 31.80 1.20 6.1000 G-3445", "CR 38.10 0.90 6.1000 G-3445", "CR 48.10 0.70 6.1000 G-3445", "CR 48.10 0.90 6.1000 G-3445", "CR 48.10 1.20 6.1000 G-3445"],
+        "Azam_Corporation": ["CR 12.70 0.70 6.1000 G-3445", "CR 12.70 0.90 6.1000 G-3445", "CR 15.90 0.70 6.1000 G-3445", "CR 15.90 0.90 6.1000 G-3445", "CR 15.90 1.20 6.1000 G-3445", "CR 15.90 1.60 6.1000 G-3445", "CR 19.05 0.70 6.1000 G-3445", "CR 19.05 0.90 6.1000 G-3445", "CR 19.05 1.20 6.1000 G-3445", "CR 19.05 1.60 6.1000 G-3445", "CR 22.20 0.70 6.1000 G-3445", "CR 22.20 0.90 6.1000 G-3445", "CR 22.20 1.20 6.1000 G-3445", "CR 25.40 0.70 6.1000 G-3445", "CR 25.40 0.90 6.1000 G-3445", "CR 25.40 1.20 6.1000 G-3445", "CR 28.60 0.90 6.1000 G-3445", "CR 28.60 1.20 6.1000 G-3445", "CR 28.60 1.60 6.1000 G-3445", "CR 31.80 0.90 6.1000 G-3445", "CR 31.80 1.20 6.1000 G-3445", "CR 31.80 1.60 6.1000 G-3445", "CR 35.00 1.60 6.1000 G-3445", "CR 38.10 0.90 6.1000 G-3445", "CR 38.10 1.20 6.1000 G-3445", "CR 48.10 0.70 6.1000 G-3445", "CR 48.10 0.90 6.1000 G-3445", "CR 48.10 1.20 6.1000 G-3445"],
+        "Golden_Engg": ["CR 12.70 0.70 6.1000 G-3445", "CR 15.90 0.70 6.1000 G-3445", "CR 15.90 0.90 6.1000 G-3445", "CR 19.05 0.70 6.1000 G-3445", "CR 19.05 0.90 6.1000 G-3445", "CR 19.05 1.20 6.1000 G-3445", "CR 22.20 0.70 6.1000 G-3445", "CR 22.20 0.90 6.1000 G-3445", "CR 22.20 1.20 6.1000 G-3445", "CR 25.40 0.70 6.1000 G-3445", "CR 25.40 0.90 6.1000 G-3445", "CR 38.10 0.90 6.1000 G-3445", "CR 48.10 0.70 6.1000 G-3445", "CR 48.10 0.90 6.1000 G-3445", "CR 48.10 1.20 6.1000 G-3445"],
+        "Ideal_Engg": ["CR 12.70 0.70 6.1000 G-3445", "CR 12.70 0.90 6.1000 G-3445", "CR 15.90 0.70 6.1000 G-3445", "CR 15.90 0.90 6.1000 G-3445", "CR 15.90 1.20 6.1000 G-3445", "CR 15.90 1.60 6.1000 G-3445", "CR 19.05 0.70 6.1000 G-3445", "CR 19.05 0.90 6.1000 G-3445", "CR 19.05 1.20 6.1000 G-3445", "CR 19.05 1.60 6.1000 G-3445", "CR 22.20 0.70 6.1000 G-3445", "CR 22.20 0.90 6.1000 G-3445", "CR 22.20 1.20 6.1000 G-3445", "CR 25.40 0.70 6.1000 G-3445", "CR 25.40 0.90 6.1000 G-3445", "CR 25.40 1.20 6.1000 G-3445", "CR 28.60 0.90 6.1000 G-3445", "CR 28.60 1.20 6.1000 G-3445", "CR 31.80 0.90 6.1000 G-3445", "CR 31.80 1.20 6.1000 G-3445", "CR 31.80 1.60 6.1000 G-3445", "CR 38.10 0.90 6.1000 G-3445", "CR 48.10 0.70 6.1000 G-3445", "CR 48.10 0.90 6.1000 G-3445", "CR 48.10 1.20 6.1000 G-3445"],
+        "Lal_Din_Engg": ["CR 15.90 0.90 6.1000 G-3445", "CR 19.05 0.90 6.1000 G-3445", "CR 22.20 0.90 6.1000 G-3445", "CR 22.20 1.20 6.1000 G-3445", "CR 22.20 1.60 6.1000 G-3445", "CR 22.20 2.00 6.1000 G-3445", "CR 25.40 1.20 6.1000 G-3445", "CR 28.60 1.20 6.1000 G-3445", "CR 35.00 1.20 6.1000 G-3445", "CR 38.10 1.20 6.1000 G-3445"],
+        "Lal_Din_Rickshaw": ["CR 22.20 2.00 5.5000 G-3445", "CR 22.20 2.00 6.1000 G-3445", "CR 25.40 2.00 5.4100 G-3445", "CR 25.40 2.00 6.1000 G-3445"],
+        "M_Hafeez": ["CR 19.05 1.20 6.1000 G-3445", "CR 19.05 1.60 5.3500 G-3445", "CR 19.05 1.60 5.6700 G-3445", "CR 19.05 1.60 6.1000 G-3445", "CR 19.05 1.80 6.4000 G-3445", "CR 19.05 2.00 6.4000 G-3445", "CR 20.00 X 20.00 1.20 6.1000 G-3445", "CR 22.20 1.60 6.1000 G-3445", "CR 22.20 2.00 5.5000 G-3445", "CR 22.20 2.00 6.1000 G-3445", "CR 25.40 1.60 6.1000 G-3445", "CR 27.20 2.00 5.8000 G-3445"],
+        "Pak_Spring": ["CR 19.05 0.90 6.1000 G-3445", "CR 28.60 1.20 6.1000 G-3445", "CR 35.00 1.20 6.1000 G-3445"],
+        "Philco_Baby_Cycle": ["CR 12.70 0.70 6.1000 G-3445", "CR 12.70 0.90 6.1000 G-3445", "CR 15.90 0.70 6.1000 G-3445", "CR 15.90 0.90 6.1000 G-3445", "CR 15.90 1.60 6.1000 G-3445", "CR 19.05 0.70 6.1000 G-3445", "CR 19.05 0.90 6.1000 G-3445", "CR 19.05 1.20 6.1000 G-3445", "CR 19.05 1.60 6.1000 G-3445", "CR 22.20 0.90 6.1000 G-3445", "CR 22.20 1.20 6.1000 G-3445", "CR 25.40 0.70 6.1000 G-3445", "CR 25.40 0.90 6.1000 G-3445", "CR 25.40 1.20 6.1000 G-3445", "CR 25.40 1.60 6.1000 G-3445", "CR 28.60 0.90 6.1000 G-3445", "CR 31.80 0.90 6.1000 G-3445", "CR 31.80 1.20 6.1000 G-3445", "CR 31.80 1.60 6.1000 G-3445", "CR 35.00 1.20 6.1000 G-3445", "CR 38.10 0.90 6.1000 G-3445", "CR 38.10 1.20 6.1000 G-3445", "CR 48.10 0.70 6.1000 G-3445", "CR 48.10 0.90 6.1000 G-3445"],
+        "SIR": ["CR 17.50 1.60 6.1000 G-3445", "CR 19.05 1.60 5.3500 G-3445", "CR 19.05 1.60 5.6700 G-3445", "CR 22.20 1.60 5.8300 G-3445", "CR 22.20 1.60 6.1000 G-3445", "CR 22.20 2.00 5.5000 G-3445", "CR 22.20 2.00 6.1000 G-3445", "CR 27.20 1.60 5.2000 G-3445", "CR 27.20 2.00 5.8000 G-3445"],
+        "Steel_Crafts": ["CR 12.70 1.20 6.1000 G-3445", "CR 19.05 1.60 6.1000 G-3445", "CR 22.20 2.00 5.5000 G-3445", "CR 25.40 1.20 6.1000 G-3445", "CR 25.40 1.60 6.1000 G-3445", "CR 28.60 1.20 6.1000 G-3445", "CR 31.80 1.20 6.1000 G-3445", "CR 35.00 1.20 6.1000 G-3445"],
+        "Unique": ["CR 12.70 0.90 6.1000 G-3445", "CR 12.70 1.20 6.1000 G-3445", "CR 15.90 1.20 6.1000 G-3445", "CR 22.20 1.20 6.1000 G-3445", "CR 22.20 1.60 6.1000 G-3445", "CR 25.40 1.20 6.1000 G-3445", "CR 28.60 0.90 6.1000 G-3445", "CR 28.60 1.20 6.1000 G-3445", "CR 31.80 1.20 6.1000 G-3445", "CR 38.10 0.90 6.1000 G-3445", "CR 38.10 1.20 6.1000 G-3445", "CR 48.10 0.90 6.1000 G-3445", "CR 48.10 1.20 6.1000 G-3445"]
+    };
+
+    let stocks = {}, subOrders = {}, volumes = {};
+    catalog.forEach(s => stocks[s.code] = 0.0);
+    accounts.forEach(a => { subOrders[a] = []; volumes[a] = {}; (skuMap[a]||[]).forEach(c => { volumes[a][c] = {b:0, d:0}; }); });
+
+    function init() {
+        const tabs = document.getElementById('nav-tabs');
+        const container = document.getElementById('customer-container');
+        
+        accounts.forEach(a => {
+            let btn = document.createElement('button'); btn.className = "tab-btn"; btn.id = "btn-"+a; btn.innerText = a.replace(/_/g,' '); btn.onclick = () => switchTab(a); tabs.appendChild(btn);
+            let ws = document.createElement('div'); ws.id = a; ws.className = "tab-content";
+            let rows = '', opts = '';
+            
+            (skuMap[a]||[]).forEach(code => {
+                let s = catalog.find(x => x.code === code); if(!s) return;
+                opts += `<option value="${s.code}">${s.code}</option>`;
+                let safeId = s.code.replace(/[^a-zA-Z0-9]/g, '');
+                rows += `<tr><td><b>${s.code}</b></td>
+                    <td><input type="number" id="b-${a}-${safeId}" value="0" onchange="updateCell('${a}','${code}','b',this.value)" style="width:60px;"></td>
+                    <td id="p-${a}-${safeId}">0</td><td id="t-${a}-${safeId}">0.0</td>
+                    <td><input type="number" step="0.1" id="d-${a}-${safeId}" value="0" onchange="updateCell('${a}','${code}','d',this.value)" style="width:65px;"></td>
+                    <td id="bl-${a}-${safeId}">0.0</td><td id="st-${a}-${safeId}">0.0</td><td id="sh-${a}-${safeId}">0.0</td></tr>`;
+            });
+
+            ws.innerHTML = `<div class="table-container"><h3>Workspace: ${a.replace(/_/g,' ')}</h3>
+                <table><thead><tr><th>SKU Profile</th><th>Demand (Bdl)</th><th>Pipes</th><th>Tons</th><th>Delivered</th><th>Backlog</th><th>Stock</th><th>Shortage</th></tr></thead><tbody>${rows}</tbody></table></div>
+                <div class="table-container" style="border-top:4px solid var(--warning)"><h3>Sub-Order Booker Log</h3>
+                <div class="flex-form"><input type="text" id="or-${a}" placeholder="Tag/Date" style="width:100px;"><select id="os-${a}">${opts}</select><input type="number" id="ob-${a}" placeholder="Bdls" style="width:70px;"><button class="btn" onclick="addOrder('${a}')">Book Order</button><button class="btn" style="background:var(--success)" onclick="expCSV('${a}')">⚡ Export CSV</button></div>
+                <table><thead><tr><th>Ref Tag</th><th>SKU Profile</th><th>Bdls</th><th>Pipes</th><th>Tons</th><th>Action</th></tr></thead><tbody id="sbo-${a}"></tbody></table></div>`;
+            container.appendChild(ws);
+        });
+        loadSystemState();
+    }
+
+    // NEW LOGIC: AUTOMATED ERP EXCEL PARSER
+    function processStockExcel() {
+        const fileInput = document.getElementById('stock-excel-file');
+        const statusSpan = document.getElementById('stock-upload-status');
+        
+        if (!fileInput.files.length) {
+            alert("Please select a valid Stocks.xlsx file first.");
+            return;
+        }
+        
+        statusSpan.innerText = "Processing File...";
+        statusSpan.style.color = "var(--warning)";
+        
+        const file = fileInput.files[0];
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet);
+                
+                // Reset active stocks map pool
+                Object.keys(stocks).forEach(key => stocks[key] = 0.0);
+                
+                let crossRefMatchedCount = 0;
+                
+                jsonData.forEach(row => {
+                    // Pull mapping columns from company's file layout 
+                    let erpCode = row['ITEMCODE'] || row['Item Code'] || '';
+                    let erpAvailableTons = parseFloat(row['S_AVAILABLE']) || parseFloat(row['S_Total']) || 0.0;
+                    
+                    if (erpCode) {
+                        let cleanErpCode = erpCode.toString().trim();
+                        
+                        // Check which of our catalog matrix profiles match the incoming ERP data string
+                        Object.keys(stocks).forEach(catalogCode => {
+                            if (catalogCode.startsWith(cleanErpCode) || cleanErpCode.startsWith(catalogCode.split(' G-')[0])) {
+                                stocks[catalogCode] += erpAvailableTons;
+                                crossRefMatchedCount++;
+                            }
+                        });
+                    }
+                });
+                
+                statusSpan.innerText = `✅ Synced! Map links matching: ${crossRefMatchedCount} rows`;
+                statusSpan.style.color = "var(--success)";
+                
+                // Trigger view re-renders
+                renderStock(); 
+                calc(); 
+                saveSystemState();
+                
+            } catch (err) {
+                console.error(err);
+                statusSpan.innerText = "❌ File parse error. Verify column names.";
+                statusSpan.style.color = "var(--danger)";
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function updateCell(account, skuCode, field, val) {
+        if(!volumes[account]) volumes[account] = {};
+        if(!volumes[account][skuCode]) volumes[account][skuCode] = {b:0, d:0};
+        volumes[account][skuCode][field] = parseFloat(val) || 0;
+        calc(); saveSystemState();
+    }
+
+    function addOrder(a) {
+        let r = document.getElementById(`or-${a}`).value || new Date().toLocaleDateString('en-GB');
+        let s = document.getElementById(`os-${a}`).value, b = parseInt(document.getElementById(`ob-${a}`).value)||0; if(b<=0||!s) return;
+        let sku = catalog.find(x=>x.code===s), p = b*sku.bdl, t = (p*sku.len*sku.kg_m)/1000;
+        if(!subOrders[a]) subOrders[a] = [];
+        subOrders[a].push({ref:r, sku:s, bdls:b, pipes:p, tons:t}); 
+        renderOrders(a); calc(); saveSystemState();
+    }
+    
+    function remOrder(a, i) { subOrders[a].splice(i,1); renderOrders(a); calc(); saveSystemState(); }
+    
+    function renderOrders(a) {
+        let b = document.getElementById(`sbo-${a}`); if(!b) return; b.innerHTML = '';
+        (subOrders[a] || []).forEach((o, i) => { b.innerHTML += `<tr><td><code>${o.ref}</code></td><td>${o.sku}</td><td>${o.bdls}</td><td>${o.pipes.toLocaleString()}</td><td><b>${o.tons.toFixed(2)} MT</b></td><td><button class="btn" style="background:var(--danger);padding:2px 5px;" onclick="remOrder('${a}',${i})">X</button></td></tr>`; });
+    }
+    
+    function expCSV(a) {
+        if(!subOrders[a] || !subOrders[a].length) return; let csv = "Order Date/Ref,SKU Profile,Bundles,Pipes,Tons (MT)\n";
+        subOrders[a].forEach(o => { csv += `"${o.ref}","${o.sku}",${o.bdls},${o.pipes},${o.tons.toFixed(3)}\n`; });
+        let blob = new Blob([csv], {type:"text/csv;charset=utf-8;"}), u = URL.createObjectURL(blob), l = document.createElement("a");
+        l.href = u; l.download = `${a}_SubOrders_Enablement.csv`; document.body.appendChild(l); l.click(); document.body.removeChild(l);
+    }
+
+    function renderStock() {
+        let t = document.getElementById('stock-body'); if(!t) return; t.innerHTML = '';
+        catalog.forEach((s, i) => { t.innerHTML += `<tr><td><code>${s.code}</code></td><td>${s.kg_m.toFixed(3)} Kg/m</td><td><input type="number" step="0.1" id="mst-${i}" value="${stocks[s.code] || 0}" onchange="stocks['${s.code}']=parseFloat(this.value)||0;calc();saveSystemState();" style="width:90px;"></td></tr>`; });
+    }
+
+    function parseStock() {
+        document.getElementById('bulk-stock-input').value.split('\n').forEach(l => { let s = l.split(','); if(s.length==2 && s[0].trim() in stocks) stocks[s[0].trim()] = parseFloat(s[1])||0; });
+        renderStock(); calc(); saveSystemState();
+    }
+
+    function calc() {
+        let gd=0, gv=0, gb=0, gs=0, tbody = document.getElementById('matrix-body'); if(!tbody) return; tbody.innerHTML = '';
+        accounts.forEach(a => {
+            let ad=0, av=0, ab=0, as=0;
+            (skuMap[a]||[]).forEach(code => {
+                let s = catalog.find(x => x.code === code); if(!s) return;
+                let safeId = s.code.replace(/[^a-zA-Z0-9]/g, ''), elB = document.getElementById(`b-${a}-${safeId}`), elD = document.getElementById(`d-${a}-${safeId}`);
+                let b = elB ? (parseInt(elB.value)||0) : (volumes[a][code]?.b || 0), v = elD ? (parseFloat(elD.value)||0) : (volumes[a][code]?.d || 0);
+                let p = b*s.bdl, t = (p*s.len*s.kg_m)/1000, bl = Math.max(0, t-v), inv = stocks[s.code]||0, sh = bl>inv?bl-inv:0;
+                
+                let pEl = document.getElementById(`p-${a}-${safeId}`), tEl = document.getElementById(`t-${a}-${safeId}`), blEl = document.getElementById(`bl-${a}-${safeId}`), stEl = document.getElementById(`st-${a}-${safeId}`), shEl = document.getElementById(`sh-${a}-${safeId}`);
+                if(pEl) pEl.innerText = p.toLocaleString(); if(tEl) tEl.innerText = t.toFixed(1); if(blEl) blEl.innerText = bl.toFixed(1); if(stEl) stEl.innerText = inv.toFixed(1);
+                if(shEl) shEl.innerHTML = sh>0 ? `<span class="badge alert">${sh.toFixed(1)}</span>` : `<span class="badge none">OK</span>`;
+                ad+=t; av+=v; ab+=bl; as+=sh;
+            });
+            let pct = ad===0?100:Math.round((av/ad)*100);
+            tbody.innerHTML += `<tr><td><b>${a.replace(/_/g,' ')}</b></td><td>${ad.toFixed(1)}</td><td>${av.toFixed(1)}</td><td>${ab.toFixed(1)}</td><td>${as>0?`<span class="badge alert">${as.toFixed(1)}</span>` : `<span class="badge none">OK</span>`}</td><td>${pct}%</td></tr>`;
+            gd+=ad; gv+=av; gb+=ab; gs+=as;
+        });
+        document.getElementById('d-dem').innerText = gd.toFixed(1) + " MT"; document.getElementById('d-del').innerText = gv.toFixed(1) + " MT"; document.getElementById('d-bak').innerText = gb.toFixed(1) + " MT"; document.getElementById('d-shr').innerText = gs.toFixed(1) + " MT";
+    }
+
+    function saveSystemState() {
+        localStorage.setItem('IIL_M365_stocks', JSON.stringify(stocks));
+        localStorage.setItem('IIL_M365_subOrders', JSON.stringify(subOrders));
+        localStorage.setItem('IIL_M365_volumes', JSON.stringify(volumes));
+    }
+
+    function loadSystemState() {
+        let sS = localStorage.getItem('IIL_M365_stocks'), sO = localStorage.getItem('IIL_M365_subOrders'), sV = localStorage.getItem('IIL_M365_volumes');
+        if(sS) stocks = JSON.parse(sS); if(sO) subOrders = JSON.parse(sO); if(sV) volumes = JSON.parse(sV);
+        accounts.forEach(a => {
+            (skuMap[a]||[]).forEach(code => {
+                let safeId = code.replace(/[^a-zA-Z0-9]/g, '');
+                let elB = document.getElementById(`b-${a}-${safeId}`), elD = document.getElementById(`d-${a}-${safeId}`);
+                if(elB && volumes[a] && volumes[a][code]) elB.value = volumes[a][code].b || 0;
+                if(elD && volumes[a] && volumes[a][code]) elD.value = volumes[a][code].d || 0;
+            });
+            renderOrders(a);
+        });
+        renderStock(); calc();
+    }
+
+    function exportSystemState() {
+        let state = { stocks, subOrders, volumes };
+        let blob = new Blob([JSON.stringify(state)], {type: "application/json"});
+        let l = document.createElement("a"); l.href = URL.createObjectURL(blob);
+        l.download = `IIL_Matrix_Workspace_${new Date().toLocaleDateString().replace(/\//g,'-')}.json`;
+        document.body.appendChild(l); l.click(); document.body.removeChild(l);
+    }
+
+    function importSystemState(input) {
+        let file = input.files[0]; if(!file) return;
+        let reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                let data = JSON.parse(e.target.result);
+                if(data.stocks) localStorage.setItem('IIL_M365_stocks', JSON.stringify(data.stocks));
+                if(data.subOrders) localStorage.setItem('IIL_M365_subOrders', JSON.stringify(data.subOrders));
+                if(data.volumes) localStorage.setItem('IIL_M365_volumes', JSON.stringify(data.volumes));
+                alert("✅ Workspace successfully loaded!"); window.location.reload();
+            } catch(err) { alert("❌ Invalid workspace file."); }
+        };
+        reader.readAsText(file);
+    }
+
+    function resetAllApplicationData() { if(confirm("Clear fields for next month?")) { localStorage.clear(); window.location.reload(); } }
+    function switchTab(t) { document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active')); document.querySelectorAll('.tab-btn').forEach(e=>e.classList.remove('active')); let tt = document.getElementById(t); if(tt) tt.classList.add('active'); let tb = document.getElementById('btn-'+t); if(tb) tb.classList.add('active'); }
+    window.onload = init;
+</script>
+</body>
+</html>
